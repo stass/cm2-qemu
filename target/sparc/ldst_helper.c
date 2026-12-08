@@ -607,6 +607,14 @@ static uint64_t leon3_cache_control_ld(CPUSPARCState *env, target_ulong addr,
     return ret;
 }
 
+/*
+ * Loads and stores through the MMU-bypass ASIs are the CPU's own accesses
+ * [Sun-4M System Architecture, 950-1373-01 rev. 50, 3.2.1]: they carry
+ * the attributes a TLB fill gives the CPU's accesses, all clear, rather
+ * than the unspecified attributes of other bus masters.
+ */
+static const MemTxAttrs sparc_bypass_attrs = {};
+
 uint64_t HELPER(ld_asi)(CPUSPARCState *env, target_ulong addr,
                        int asi, uint32_t memop)
 {
@@ -747,20 +755,20 @@ uint64_t HELPER(ld_asi)(CPUSPARCState *env, target_ulong addr,
         switch (size) {
         case 1:
             ret = address_space_ldub(cs->as, access_addr,
-                                     MEMTXATTRS_UNSPECIFIED, &result);
+                                     sparc_bypass_attrs, &result);
             break;
         case 2:
             ret = address_space_lduw_be(cs->as, access_addr,
-                                        MEMTXATTRS_UNSPECIFIED, &result);
+                                        sparc_bypass_attrs, &result);
             break;
         default:
         case 4:
             ret = address_space_ldl_be(cs->as, access_addr,
-                                       MEMTXATTRS_UNSPECIFIED, &result);
+                                       sparc_bypass_attrs, &result);
             break;
         case 8:
             ret = address_space_ldq_be(cs->as, access_addr,
-                                       MEMTXATTRS_UNSPECIFIED, &result);
+                                       sparc_bypass_attrs, &result);
             break;
         }
 
@@ -1114,20 +1122,20 @@ void HELPER(st_asi)(CPUSPARCState *env, target_ulong addr, uint64_t val,
             switch (size) {
             case 1:
                 address_space_stb(cs->as, access_addr, val,
-                                  MEMTXATTRS_UNSPECIFIED, &result);
+                                  sparc_bypass_attrs, &result);
                 break;
             case 2:
                 address_space_stw_be(cs->as, access_addr, val,
-                                     MEMTXATTRS_UNSPECIFIED, &result);
+                                     sparc_bypass_attrs, &result);
                 break;
             case 4:
             default:
                 address_space_stl_be(cs->as, access_addr, val,
-                                     MEMTXATTRS_UNSPECIFIED, &result);
+                                     sparc_bypass_attrs, &result);
                 break;
             case 8:
                 address_space_stq_be(cs->as, access_addr, val,
-                                     MEMTXATTRS_UNSPECIFIED, &result);
+                                     sparc_bypass_attrs, &result);
                 break;
             }
             if (result != MEMTX_OK) {

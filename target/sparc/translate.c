@@ -1603,6 +1603,14 @@ static DisasASI resolve_asi(DisasContext *dc, int asi, MemOp memop)
             mem_idx = MMU_PHYS_IDX;
             type = GET_ASI_DIRECT;
             break;
+        case 0x21 ... 0x2f:   /* MMU passthrough, PA<35:32> = ASI<3:0> */
+            /*
+             * The helper reaches device registers without the TLB, so
+             * this must be the last instruction of its block, where the
+             * virtual clock may be read under icount.
+             */
+            translator_io_start(&dc->base);
+            break;
         case ASI_M_BCOPY: /* Block copy, sta access */
             mem_idx = MMU_KERNEL_IDX;
             type = GET_ASI_BCOPY;
