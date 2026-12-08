@@ -606,6 +606,22 @@ uint64_t HELPER(ld_asi)(CPUSPARCState *env, target_ulong addr,
                                          " address, size: %d\n", addr, size);
             }
             break;
+        case 0x01c00100: /* MXCC stream source */
+        case 0x01c00200: /* MXCC stream destination */
+            /*
+             * A store to either register runs its stream transfer at once
+             * (helper_st_asi), so the stream is always ready. Bit 63 is the
+             * ready bit: the SunOS 4.1.4 sun4m kernel polls it before each
+             * block zero (chk_dst_zero) and spins while it reads as zero.
+             */
+            if (size == 8) {
+                ret = env->mxccregs[addr == 0x01c00100 ? 0 : 1] | (1ULL << 63);
+            } else {
+                qemu_log_mask(LOG_UNIMP,
+                              "%08x: unimplemented access size: %d\n", addr,
+                              size);
+            }
+            break;
         case 0x01c00a00: /* MXCC control register */
             if (size == 8) {
                 ret = env->mxccregs[3];
