@@ -214,6 +214,8 @@ qtests_sh4eb = (config_all_devices.has_key('CONFIG_ISA_TESTDEV') ? ['endianness-
 
 qtests_sparc = ['prom-env-test', 'm48t59-test', 'boot-serial-test'] + \
   (config_all_devices.has_key('CONFIG_VME_TESTDEV') ? ['sun4m-vme-test'] : []) + \
+  (config_all_devices.has_key('CONFIG_VME_REMOTE') and host_os != 'windows' ? \
+   ['vme-remote-test'] : []) + \
   qtests_filter
 
 qtests_sparc64 = \

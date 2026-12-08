@@ -5,3 +5,11 @@ vme_bus_access(int write, uint8_t am, uint32_t addr, uint8_t size, uint32_t data
 vme_bus_iack(uint8_t level, uint32_t slot, uint32_t vector, int64_t start, int64_t completion, int result) "level %u slot %u vector 0x%x start %" PRId64 " completion %" PRId64 " result %d"
 vme_bus_reset(int64_t when) "at %" PRId64
 vme_slave_set_irq(uint32_t slot, unsigned level, bool asserted) "slot %u level %u asserted %d"
+
+# vme-remote.c
+vme_remote_send(uint8_t type, uint8_t flags, uint64_t seq, int64_t stamp, uint8_t kind, uint32_t addr, uint32_t data) "type 0x%02x flags 0x%x seq %" PRIu64 " stamp %" PRId64 " kind %u addr 0x%08x data 0x%x"
+vme_remote_reply(uint64_t seq, uint8_t status, int64_t completion, uint8_t irq, uint32_t data, uint32_t credit, uint8_t flags) "seq %" PRIu64 " status %u completion %" PRId64 " irq 0x%02x data 0x%x credit %u flags 0x%x"
+vme_remote_end(const char *why) "%s"
+vme_remote_detach(int reason, int64_t stamp) "reason %d stamp %" PRId64
+vme_remote_bye_dropped(int sent) "%d bytes written"
+vme_remote_bye_capped(int64_t clock, int64_t next_yield) "clock %" PRId64 " capped at the next yield %" PRId64

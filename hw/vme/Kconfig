@@ -5,3 +5,8 @@ config VME_TESTDEV
     bool
     default y if TEST_DEVICES
     depends on VME
+
+config VME_REMOTE
+    bool
+    default y
+    depends on VME

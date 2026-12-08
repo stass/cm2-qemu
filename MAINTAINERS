@@ -4652,6 +4652,14 @@ F: hw/vfio-user/*
 F: subprojects/libvfio-user.wrap
 F: tests/functional/x86_64/test_vfio_user_client.py
 
+vme-remote
+M: Stanislav Sedov <stas@deglitch.com>
+S: Maintained
+F: docs/interop/vme-remote.rst
+F: docs/system/devices/vme-remote.rst
+F: hw/vme/vme-remote.c
+F: tests/qtest/vme-remote-test.c
+
 EBPF
 M: Jason Wang <jasowangio@gmail.com>
 R: Yuri Benditovich <ybendito@redhat.com>
