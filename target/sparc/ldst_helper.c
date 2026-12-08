@@ -419,9 +419,19 @@ static void dump_asi(const char *txt, target_ulong addr, int asi, int size,
 
 #ifndef CONFIG_USER_ONLY
 #ifndef TARGET_SPARC64
-static void sparc_raise_mmu_fault(CPUState *cs, hwaddr addr,
-                                  bool is_write, bool is_exec, int is_asi,
-                                  unsigned size, uintptr_t retaddr)
+/* SRMMU synchronous fault status: bus error kinds [Sun-4M arch. 4.4.1] */
+#define SRMMU_SFSR_TO  (1 << 11)    /* timeout from the bus */
+#define SRMMU_SFSR_BE  (1 << 10)    /* bus error */
+
+/*
+ * Record an access bus error in the synchronous fault registers and trap.
+ * 'addr' goes into the fault address register; 'bus_error' is SFSR's TO
+ * or BE bit for the bus's response, or 0 where no bus response applies.
+ */
+static void sparc_raise_mmu_fault_status(CPUState *cs, hwaddr addr,
+                                         bool is_write, bool is_exec,
+                                         int is_asi, unsigned size,
+                                         uint32_t bus_error, uintptr_t retaddr)
 {
     CPUSPARCState *env = cpu_env(cs);
     int fault_type;
@@ -455,7 +465,7 @@ static void sparc_raise_mmu_fault(CPUState *cs, hwaddr addr,
         if (is_write) {
             env->mmuregs[3] |= 1 << 7;
         }
-        env->mmuregs[3] |= (5 << 2) | 2;
+        env->mmuregs[3] |= bus_error | (5 << 2) | 2;
         /* SuperSPARC will never place instruction fault addresses in the FAR */
         if (!is_exec) {
             env->mmuregs[4] = addr; /* Fault address register */
@@ -478,6 +488,23 @@ static void sparc_raise_mmu_fault(CPUState *cs, hwaddr addr,
     if (env->mmuregs[0] & MMU_NF) {
         tlb_flush(cs);
     }
+}
+
+static void sparc_raise_mmu_fault(CPUState *cs, hwaddr addr,
+                                  bool is_write, bool is_exec, int is_asi,
+                                  unsigned size, uintptr_t retaddr)
+{
+    sparc_raise_mmu_fault_status(cs, addr, is_write, is_exec, is_asi, size,
+                                 0, retaddr);
+}
+
+/*
+ * SFSR's bit for a failed bus response: TO when no device answered, BE
+ * when one signalled an error [Sun-4M System Architecture 4.4.1].
+ */
+static uint32_t sparc_bus_error_status(MemTxResult response)
+{
+    return (response & MEMTX_DECODE_ERROR) ? SRMMU_SFSR_TO : SRMMU_SFSR_BE;
 }
 #else
 static void sparc_raise_mmu_fault(CPUState *cs, hwaddr addr,
@@ -738,8 +765,10 @@ uint64_t HELPER(ld_asi)(CPUSPARCState *env, target_ulong addr,
         }
 
         if (result != MEMTX_OK) {
-            sparc_raise_mmu_fault(cs, access_addr, false, false, false,
-                                  size, GETPC());
+            /* SFAR: the access's 32-bit address, PA<31:0> */
+            sparc_raise_mmu_fault_status(cs, addr, false, false, false, size,
+                                         sparc_bus_error_status(result),
+                                         GETPC());
         }
         break;
     }
@@ -1102,8 +1131,11 @@ void HELPER(st_asi)(CPUSPARCState *env, target_ulong addr, uint64_t val,
                 break;
             }
             if (result != MEMTX_OK) {
-                sparc_raise_mmu_fault(cs, access_addr, true, false, false,
-                                      size, GETPC());
+                /* SFAR: the access's 32-bit address, PA<31:0> */
+                sparc_raise_mmu_fault_status(cs, addr, true, false, false,
+                                             size,
+                                             sparc_bus_error_status(result),
+                                             GETPC());
             }
         }
         break;
@@ -1981,7 +2013,17 @@ void sparc_cpu_do_transaction_failed(CPUState *cs, hwaddr physaddr,
     bool is_exec = access_type == MMU_INST_FETCH;
     bool is_asi = false;
 
+#ifdef TARGET_SPARC64
     sparc_raise_mmu_fault(cs, physaddr, is_write, is_exec,
                           is_asi, size, retaddr);
+#else
+    /*
+     * The fault address register holds the virtual address of the access,
+     * and the status says whether the bus timed out or signalled an error
+     * [Sun-4M System Architecture 4.4.1, 4.4.2].
+     */
+    sparc_raise_mmu_fault_status(cs, addr, is_write, is_exec, is_asi, size,
+                                 sparc_bus_error_status(response), retaddr);
+#endif
 }
 #endif

@@ -218,6 +218,7 @@ bool sparc_cpu_tlb_fill(CPUState *cs, vaddr address, int size,
     CPUSPARCState *env = cpu_env(cs);
     CPUTLBEntryFull full = {};
     target_ulong vaddr;
+    target_ulong fault_address = address;
     int error_code = 0, access_index;
 
     /*
@@ -245,7 +246,8 @@ bool sparc_cpu_tlb_fill(CPUState *cs, vaddr address, int size,
         env->mmuregs[3] = 1; /* overflow (not read before another fault) */
     }
     env->mmuregs[3] |= (access_index << 5) | error_code | 2;
-    env->mmuregs[4] = address; /* Fault address register */
+    /* The whole virtual address [Sun-4M System Architecture 4.4.2] */
+    env->mmuregs[4] = fault_address; /* Fault address register */
 
     if ((env->mmuregs[0] & MMU_NF) || env->psret == 0)  {
         /* No fault mode: if a mapping is available, just override
