@@ -4780,6 +4780,7 @@ static bool do_ldxfsr(DisasContext *dc, arg_r_r_ri *a, bool entire)
 
 TRANS(LDXFSR, 64, do_ldxfsr, a, false)
 TRANS(LDXEFSR, VIS3B, do_ldxfsr, a, true)
+TRANS(LDFSR_v8, 32, trans_LDFSR, a)
 
 static bool do_stfsr(DisasContext *dc, arg_r_r_ri *a, MemOp mop)
 {
@@ -4802,6 +4803,7 @@ static bool do_stfsr(DisasContext *dc, arg_r_r_ri *a, MemOp mop)
 
 TRANS(STFSR, ALL, do_stfsr, a, MO_BEUL)
 TRANS(STXFSR, 64, do_stfsr, a, MO_BEUQ)
+TRANS(STFSR_v8, 32, do_stfsr, a, MO_BEUL)
 
 static bool do_fc(DisasContext *dc, int rd, int32_t c)
 {

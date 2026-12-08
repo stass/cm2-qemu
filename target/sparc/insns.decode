@@ -686,15 +686,28 @@ STX         11 ..... 011110 ..... . .............          @r_r_r_asi # STXA
 STX         11 ..... 011110 ..... . .............          @r_r_i_asi # STXA
 
 LDF         11 ..... 100000 ..... . .............          @r_r_ri_na
-LDFSR       11 00000 100001 ..... . .............          @n_r_ri
-LDXFSR      11 00001 100001 ..... . .............          @n_r_ri
-LDXEFSR     11 00011 100001 ..... . .............          @n_r_ri
+{
+  LDFSR     11 00000 100001 ..... . .............          @n_r_ri
+  LDXFSR    11 00001 100001 ..... . .............          @n_r_ri
+  LDXEFSR   11 00011 100001 ..... . .............          @n_r_ri
+  # The v8 manual's definitions of LDFSR and STFSR (sections B.2
+  # and B.5) never use their rd field, and section C.6 says that
+  # fields defined to be unused are ignored and do not cause traps.
+  # Read rd as such a field: SunOS 4 programs store the FSR with
+  # rd = 4 (0xc92ba0e0), and SunOS adb disassembles that as st %fsr.
+  # For sparc64, rd selects among the patterns above.
+  LDFSR_v8  11 ----- 100001 ..... . .............          @n_r_ri
+}
 LDQF        11 ..... 100010 ..... . .............          @q_r_ri_na
 LDDF        11 ..... 100011 ..... . .............          @d_r_ri_na
 
 STF         11 ..... 100100 ..... . .............          @r_r_ri_na
-STFSR       11 00000 100101 ..... . .............          @n_r_ri
-STXFSR      11 00001 100101 ..... . .............          @n_r_ri
+{
+  STFSR     11 00000 100101 ..... . .............          @n_r_ri
+  STXFSR    11 00001 100101 ..... . .............          @n_r_ri
+  # For v8, rd is ignored, as for LDFSR_v8 above.
+  STFSR_v8  11 ----- 100101 ..... . .............          @n_r_ri
+}
 {
   STQF      11 ..... 100110 ..... . .............          @q_r_ri_na # v9
   STDFQ     11 ..... 100110 ..... . .............          @r_r_ri    # v7,v8
