@@ -82,6 +82,8 @@
 #define FW_CFG_SUN4M_DEPTH   (FW_CFG_ARCH_LOCAL + 0x00)
 #define FW_CFG_SUN4M_WIDTH   (FW_CFG_ARCH_LOCAL + 0x01)
 #define FW_CFG_SUN4M_HEIGHT  (FW_CFG_ARCH_LOCAL + 0x02)
+/* 1 when the machine has a VMEbus interface */
+#define FW_CFG_SUN4M_VME     (FW_CFG_ARCH_LOCAL + 0x03)
 
 #define MAX_CPUS 16
 #define MAX_PILS 16
@@ -100,6 +102,7 @@ struct sun4m_hwdef {
         hwaddr reg_base, vram_base;
     } vsimm[MAX_VSIMMS];
     hwaddr ecc_base;
+    hwaddr vme_base;            /* VME control space; 0 = no VME interface */
     uint64_t max_mem;
     uint32_t ecc_version;
     uint32_t iommu_version;
@@ -127,6 +130,7 @@ const char *fw_cfg_arch_key_name(uint16_t key)
         {FW_CFG_SUN4M_DEPTH, "depth"},
         {FW_CFG_SUN4M_WIDTH, "width"},
         {FW_CFG_SUN4M_HEIGHT, "height"},
+        {FW_CFG_SUN4M_VME, "vme"},
     };
 
     for (size_t i = 0; i < ARRAY_SIZE(fw_cfg_arch_wellknown_keys); i++) {
@@ -341,13 +345,18 @@ static void *sparc32_dma_init(hwaddr dma_base,
 static DeviceState *slavio_intctl_init(hwaddr addr,
                                        hwaddr addrg,
                                        unsigned int smp_cpus,
-                                       DeviceState **cpus)
+                                       DeviceState **cpus,
+                                       bool has_vme)
 {
     DeviceState *dev;
     SysBusDevice *s;
     unsigned int i, j;
 
     dev = qdev_new("slavio_intctl");
+    if (has_vme) {
+        /* System interrupt bits 6:0 are the VME levels. */
+        qdev_prop_set_bit(dev, "vme-levels", true);
+    }
 
     s = SYS_BUS_DEVICE(dev);
     sysbus_realize_and_unref(s, &error_fatal);
@@ -460,6 +469,38 @@ static void ecc_init(hwaddr base, qemu_irq irq, uint32_t version)
     if (version == 0) { // SS-600MP only
         sysbus_mmio_map(s, 1, base + 0x1000);
     }
+}
+
+/*
+ * The SPARCserver 600MP's VMEbus interface [Sun-4M System Architecture,
+ * 950-1373-01 rev. 50, 3.2.1, 5.6, 6.3]: control registers and I/O cache
+ * ranges at 'base', interrupt vector registers at PA 0xF_D000_0000, and
+ * the VME master spaces at PA<35:32> = 0xA..0xD.  VME IRQ L drives system
+ * interrupt bit L-1 [5.7.3.1], IRQ1 through 'irq1', and the interface's
+ * level-15 source drives bit 27 (V).  The interrupt controller implements
+ * the mask bits of 6:0, and so can deliver the levels, only because this
+ * file's slavio_intctl_init sets its "vme-levels" property on a machine
+ * with the interface.  The VME spaces lie below every other device:
+ * fw_cfg's registers sit at PA 0xD_0000_0510, inside supervisor D32 space.
+ */
+static void vme_init(hwaddr base, qemu_irq irq1, qemu_irq *slavio_irq)
+{
+    DeviceState *dev = qdev_new("sun4m-vme");
+    SysBusDevice *s = SYS_BUS_DEVICE(dev);
+    int i;
+
+    object_property_add_child(qdev_get_machine(), "vme", OBJECT(dev));
+    sysbus_realize_and_unref(s, &error_fatal);
+    sysbus_mmio_map(s, 0, base);
+    sysbus_mmio_map(s, 1, 0xfd0000000ULL);
+    for (i = 0; i < 4; i++) {
+        sysbus_mmio_map_overlap(s, 2 + i, (hwaddr)(0xa + i) << 32, -1);
+    }
+    sysbus_connect_irq(s, 0, irq1);
+    for (i = 1; i < 7; i++) {
+        sysbus_connect_irq(s, i, slavio_irq[i]);
+    }
+    sysbus_connect_irq(s, 7, slavio_irq[27]);
 }
 
 static void apc_init(hwaddr power_base, qemu_irq cpu_halt)
@@ -814,7 +855,8 @@ static void sun4m_hw_init(MachineState *machine)
     uint32_t initrd_size;
     DriveInfo *fd[MAX_FD];
     FWCfgState *fw_cfg;
-    DeviceState *dev, *ms_kb_orgate, *serial_orgate;
+    DeviceState *dev, *ms_kb_orgate, *serial_orgate, *vme_irq1_orgate = NULL;
+    qemu_irq clock_irq;
     DeviceState *cpus[MAX_CPUS];
     SysBusDevice *s;
     unsigned int smp_cpus = machine->smp.cpus;
@@ -851,7 +893,7 @@ static void sun4m_hw_init(MachineState *machine)
     slavio_intctl = slavio_intctl_init(hwdef->intctl_base,
                                        hwdef->intctl_base + 0x10000ULL,
                                        smp_cpus,
-                                       cpus);
+                                       cpus, hwdef->vme_base != 0);
 
     for (i = 0; i < 32; i++) {
         slavio_irq[i] = qdev_get_gpio_in(slavio_intctl, i);
@@ -946,11 +988,22 @@ static void sun4m_hw_init(MachineState *machine)
         create_unimplemented_device("sun-sx", hwdef->sx_base, 0x2000);
     }
 
+    /* The clock and VME IRQ1 share system interrupt bit 0. */
+    clock_irq = slavio_irq[0];
+    if (hwdef->vme_base) {
+        vme_irq1_orgate = qdev_new(TYPE_OR_IRQ);
+        object_property_set_int(OBJECT(vme_irq1_orgate), "num-lines", 2,
+                                &error_fatal);
+        qdev_realize_and_unref(vme_irq1_orgate, NULL, &error_fatal);
+        qdev_connect_gpio_out(vme_irq1_orgate, 0, slavio_irq[0]);
+        clock_irq = qdev_get_gpio_in(vme_irq1_orgate, 0);
+    }
+
     dev = qdev_new("sysbus-m48t08");
     qdev_prop_set_int32(dev, "base-year", 1968);
     s = SYS_BUS_DEVICE(dev);
     sysbus_realize_and_unref(s, &error_fatal);
-    sysbus_connect_irq(s, 0, slavio_irq[0]);
+    sysbus_connect_irq(s, 0, clock_irq);
     sysbus_mmio_map(s, 0, hwdef->nvram_base);
     nvram = NVRAM(dev);
 
@@ -1047,6 +1100,11 @@ static void sun4m_hw_init(MachineState *machine)
                graphic_width, graphic_height, graphic_depth,
                hwdef->nvram_machine_id, "Sun4m");
 
+    if (hwdef->vme_base) {
+        vme_init(hwdef->vme_base, qdev_get_gpio_in(vme_irq1_orgate, 1),
+                 slavio_irq);
+    }
+
     if (hwdef->ecc_base)
         ecc_init(hwdef->ecc_base, slavio_irq[28],
                  hwdef->ecc_version);
@@ -1069,6 +1127,9 @@ static void sun4m_hw_init(MachineState *machine)
     fw_cfg_add_i16(fw_cfg, FW_CFG_SUN4M_DEPTH, graphic_depth);
     fw_cfg_add_i16(fw_cfg, FW_CFG_SUN4M_WIDTH, graphic_width);
     fw_cfg_add_i16(fw_cfg, FW_CFG_SUN4M_HEIGHT, graphic_height);
+    if (hwdef->vme_base) {
+        fw_cfg_add_i16(fw_cfg, FW_CFG_SUN4M_VME, 1);
+    }
     fw_cfg_add_i32(fw_cfg, FW_CFG_KERNEL_ADDR, KERNEL_LOAD_ADDR);
     fw_cfg_add_i32(fw_cfg, FW_CFG_KERNEL_SIZE, kernel_size);
     if (machine->kernel_cmdline) {
@@ -1204,6 +1265,7 @@ static void ss600mp_class_init(ObjectClass *oc, const void *data)
         .aux2_base    = 0xff1a01000ULL, /* XXX should not exist */
         .ecc_base     = 0xf00000000ULL,
         .ecc_version  = 0x00000000, /* version 0, implementation 0 */
+        .vme_base     = 0xfdf000000ULL,
         .nvram_machine_id = 0x71,
         .machine_id = ss600mp_id,
         .iommu_version = 0x01000000,

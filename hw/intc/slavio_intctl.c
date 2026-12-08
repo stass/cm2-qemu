@@ -28,6 +28,7 @@
 #include "hw/core/sysbus.h"
 #include "hw/intc/intc.h"
 #include "hw/core/irq.h"
+#include "hw/core/qdev-properties.h"
 #include "trace.h"
 #include "qom/object.h"
 
@@ -72,12 +73,32 @@ struct SLAVIO_INTCTLState {
     uint32_t intregm_pending;
     uint32_t intregm_disabled;
     uint32_t target_cpu;
+    bool vme_levels;            /* property: implement mask bits 6:0 */
+    uint32_t implemented;       /* the mask bits the controller implements */
 };
 
 #define INTCTL_MAXADDR 0xf
 #define INTCTL_SIZE (INTCTL_MAXADDR + 1)
 #define INTCTLM_SIZE 0x14
+/*
+ * MASTER_IRQ_MASK holds the bits of the system interrupt target mask
+ * register that the controller implements on every machine.  It reads
+ * the others as 0 and ignores writes to them, so they stay set in
+ * intregm_disabled from reset on, and their sources reach no CPU unless
+ * at level 15, which only MASTER_DISABLE masks here.
+ *
+ * Bits 6:0 are the VMEbus interrupt levels 7:1, level L on bit L - 1
+ * [Sun-4M System Architecture, 950-1373-01 rev. 50, 5.7.3.1, 5.7.3.2];
+ * intbit_to_level maps them to the SPARC levels of its section 6.3.  A
+ * machine with a VMEbus interface sets the "vme-levels" property to have
+ * them implemented as well (MASTER_IRQ_VME).  Bit 27 (V), the interface's
+ * level-15 source, stays unimplemented; level 15 ignores the mask anyway.
+ *
+ * Reset clears every implemented mask bit, although the architecture sets
+ * them all [5.7.3]; OpenBIOS clears all but Mask All when it starts.
+ */
 #define MASTER_IRQ_MASK ~0x0fa2007f
+#define MASTER_IRQ_VME 0x0000007f
 #define MASTER_DISABLE 0x80000000
 #define CPU_SOFTIRQ_MASK 0xfffe0000
 #define CPU_IRQ_INT15_IN (1 << 15)
@@ -155,7 +176,7 @@ static uint64_t slavio_intctlm_mem_readl(void *opaque, hwaddr addr,
         ret = s->intregm_pending & ~MASTER_DISABLE;
         break;
     case 1:
-        ret = s->intregm_disabled & MASTER_IRQ_MASK;
+        ret = s->intregm_disabled & s->implemented;
         break;
     case 4:
         ret = s->target_cpu;
@@ -180,14 +201,14 @@ static void slavio_intctlm_mem_writel(void *opaque, hwaddr addr,
     switch (saddr) {
     case 2: // clear (enable)
         // Force clear unused bits
-        val &= MASTER_IRQ_MASK;
+        val &= s->implemented;
         s->intregm_disabled &= ~val;
         trace_slavio_intctlm_mem_writel_enable(val, s->intregm_disabled);
         slavio_check_interrupts(s, 1);
         break;
     case 3: // set (disable; doesn't affect pending)
         // Force clear unused bits
-        val &= MASTER_IRQ_MASK;
+        val &= s->implemented;
         s->intregm_disabled |= val;
         slavio_check_interrupts(s, 1);
         trace_slavio_intctlm_mem_writel_disable(val, s->intregm_disabled);
@@ -382,7 +403,7 @@ static void slavio_intctl_reset(DeviceState *d)
         s->slaves[i].intreg_pending = 0;
         s->slaves[i].irl_out = 0;
     }
-    s->intregm_disabled = ~MASTER_IRQ_MASK;
+    s->intregm_disabled = ~s->implemented;
     s->intregm_pending = 0;
     s->target_cpu = 0;
     slavio_check_interrupts(s, 0);
@@ -441,12 +462,28 @@ static void slavio_intctl_init(Object *obj)
     }
 }
 
+static void slavio_intctl_realize(DeviceState *dev, Error **errp)
+{
+    SLAVIO_INTCTLState *s = SLAVIO_INTCTL(dev);
+
+    s->implemented = MASTER_IRQ_MASK;
+    if (s->vme_levels) {
+        s->implemented |= MASTER_IRQ_VME;
+    }
+}
+
+static const Property slavio_intctl_properties[] = {
+    DEFINE_PROP_BOOL("vme-levels", SLAVIO_INTCTLState, vme_levels, false),
+};
+
 static void slavio_intctl_class_init(ObjectClass *klass, const void *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
     InterruptStatsProviderClass *ic = INTERRUPT_STATS_PROVIDER_CLASS(klass);
 
+    dc->realize = slavio_intctl_realize;
     device_class_set_legacy_reset(dc, slavio_intctl_reset);
+    device_class_set_props(dc, slavio_intctl_properties);
     dc->vmsd = &vmstate_intctl;
 #ifdef DEBUG_IRQ_COUNT
     ic->get_statistics = slavio_intctl_get_statistics;

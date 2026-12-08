@@ -14,6 +14,13 @@ sun4m_iommu_page_get_flags(uint64_t pa, uint64_t iopte, uint32_t ret) "get flags
 sun4m_iommu_translate_pa(uint64_t addr, uint64_t pa, uint32_t iopte) "xlate dva 0x%"PRIx64" => pa 0x%"PRIx64" iopte = 0x%x"
 sun4m_iommu_bad_addr(uint64_t addr) "bad addr 0x%"PRIx64
 
+# sun4m_vme.c
+sun4m_vme_hold(int cpu, int64_t until) "cpu %d held until %" PRId64
+sun4m_vme_async_error(uint32_t status, uint32_t addr, bool frozen) "status 0x%08x address 0x%08x frozen %d"
+sun4m_vme_refused(const char *region, uint64_t addr, bool unspecified, bool debug) "%s offset 0x%" PRIx64 " unspecified %d debug %d"
+sun4m_vme_reg_read(uint64_t addr, uint64_t val) "offset 0x%" PRIx64 " = 0x%" PRIx64
+sun4m_vme_reg_write(uint64_t addr, uint64_t val) "offset 0x%" PRIx64 " <- 0x%" PRIx64
+
 # leon3.c
 leon3_set_irq(int intno) "Set CPU IRQ %d"
 leon3_reset_irq(int intno) "Reset CPU IRQ %d"

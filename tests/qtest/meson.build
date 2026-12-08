@@ -213,6 +213,7 @@ qtests_sh4 = (config_all_devices.has_key('CONFIG_ISA_TESTDEV') ? ['endianness-te
 qtests_sh4eb = (config_all_devices.has_key('CONFIG_ISA_TESTDEV') ? ['endianness-test'] : [])
 
 qtests_sparc = ['prom-env-test', 'm48t59-test', 'boot-serial-test'] + \
+  (config_all_devices.has_key('CONFIG_VME_TESTDEV') ? ['sun4m-vme-test'] : []) + \
   qtests_filter
 
 qtests_sparc64 = \

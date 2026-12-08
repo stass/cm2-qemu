@@ -17,6 +17,8 @@ config SUN4M
     select STP2000
     select CHRP_NVRAM
     select OR_IRQ
+    select VME
+    imply VME_TESTDEV
 
 config LEON3
     bool
