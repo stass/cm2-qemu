@@ -265,7 +265,7 @@ static hwaddr iommu_translate_pa(hwaddr addr,
 {
     hwaddr pa;
 
-    pa = ((pte & IOPTE_PAGE) << 4) + (addr & ~IOMMU_PAGE_MASK);
+    pa = ((hwaddr)(pte & IOPTE_PAGE) << 4) + (addr & ~IOMMU_PAGE_MASK);
     trace_sun4m_iommu_translate_pa(addr, pa, pte);
     return pa;
 }
