@@ -269,10 +269,13 @@ void m48t59_write(M48t59State *NVRAM, uint32_t addr, uint32_t val)
             set_time(NVRAM, &tm);
         }
         if ((val & 0x80) ^ (NVRAM->buffer[addr] & 0x80)) {
+            /* Measure the stop on the clock the RTC reads. */
+            int64_t now = qemu_clock_get_ms(rtc_clock) / 1000;
+
             if (val & 0x80) {
-                NVRAM->stop_time = time(NULL);
+                NVRAM->stop_time = now;
             } else {
-                NVRAM->time_offset += NVRAM->stop_time - time(NULL);
+                NVRAM->time_offset += NVRAM->stop_time - now;
                 NVRAM->stop_time = 0;
             }
         }

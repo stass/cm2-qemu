@@ -105,7 +105,12 @@ time_t qemu_timedate_diff(struct tm *tm)
         abort();
     }
 
-    return seconds - qemu_ref_timedate(QEMU_CLOCK_HOST);
+    /*
+     * Measure against the clock qemu_get_timedate() reads, so that a guest
+     * writing back the time it has just read leaves its clock unchanged,
+     * whichever clock -rtc names.
+     */
+    return seconds - qemu_ref_timedate(rtc_clock);
 }
 
 static void configure_rtc_base_datetime(const char *startdate)

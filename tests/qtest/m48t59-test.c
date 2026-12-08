@@ -213,6 +213,32 @@ static void bcd_check_time(void)
     qtest_quit(qts);
 }
 
+/*
+ * With -rtc clock=vm the RTC follows the virtual clock.  Writing back the
+ * time just read must not move the clock, however far the virtual clock
+ * has run from the host's.  The hour is read from its register:
+ * cmos_get_date_time() normalizes the date with mktime() under the host's
+ * current DST flag, which can move it by an hour.
+ */
+static void write_back_vm_clock(void)
+{
+    struct tm before, after;
+    QTestState *qts = qtest_initf("-M %s -rtc base=1995-06-01T12:00:00,"
+                                  "clock=vm", base_machine);
+
+    qtest_clock_step(qts, 3600LL * 1000 * 1000 * 1000);
+    g_assert_cmpint(bcd2dec(cmos_read(qts, RTC_HOURS)), ==, 13);
+    cmos_get_date_time(qts, &before);
+    cmos_write(qts, RTC_SECONDS, cmos_read(qts, RTC_SECONDS));
+    cmos_get_date_time(qts, &after);
+    g_assert_cmpint(after.tm_mday, ==, before.tm_mday);
+    g_assert_cmpint(after.tm_hour, ==, before.tm_hour);
+    g_assert_cmpint(after.tm_min, ==, before.tm_min);
+    g_assert_cmpint(after.tm_sec, ==, before.tm_sec);
+
+    qtest_quit(qts);
+}
+
 /* success if no crash or abort */
 static void fuzz_registers(void)
 {
@@ -263,6 +289,7 @@ int main(int argc, char **argv)
             qtest_add_func("/rtc/bcd-check-time", bcd_check_time);
         }
         qtest_add_func("/rtc/fuzz-registers", fuzz_registers);
+        qtest_add_func("/rtc/write-back-vm-clock", write_back_vm_clock);
     }
     return g_test_run();
 }
