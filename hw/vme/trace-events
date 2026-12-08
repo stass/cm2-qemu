@@ -1,0 +1,7 @@
+# See docs/devel/tracing.rst for syntax documentation.
+
+# vme.c
+vme_bus_access(int write, uint8_t am, uint32_t addr, uint8_t size, uint32_t data, uint32_t slot, int64_t start, int64_t completion, int result) "write %d am 0x%02x addr 0x%08x size %u data 0x%x slot %u start %" PRId64 " completion %" PRId64 " result %d"
+vme_bus_iack(uint8_t level, uint32_t slot, uint32_t vector, int64_t start, int64_t completion, int result) "level %u slot %u vector 0x%x start %" PRId64 " completion %" PRId64 " result %d"
+vme_bus_reset(int64_t when) "at %" PRId64
+vme_slave_set_irq(uint32_t slot, unsigned level, bool asserted) "slot %u level %u asserted %d"

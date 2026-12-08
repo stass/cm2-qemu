@@ -3685,6 +3685,7 @@ if have_system
     'hw/usb',
     'hw/vfio',
     'hw/vfio-user',
+    'hw/vme',
     'hw/virtio',
     'hw/vmapple',
     'hw/watchdog',
