@@ -1,0 +1,46 @@
+# resume-callers: the callers of cpu_resume() and resume_all_vcpus(), and the
+# assignments to a 'stop' or 'stopped' field, in this tree (tests/resume_callers.rb).
+# Path, a tab, the trimmed line.
+accel/tcg/user-exec-stub.c	void cpu_resume(CPUState *cpu)
+block/mirror.c	bs_opaque->stop = true;
+block/mirror.c	bs_opaque->stop = true;
+block/replication.c	.stop = replication_stop,
+gdbstub/system.c	cpu_resume(cpu);
+gdbstub/system.c	cpu_resume(cpu);
+hw/core/cpu-system.c	cpu_resume(cpu);
+hw/i386/vapic.c	resume_all_vcpus();
+hw/m68k/next-cube.c	next_state->dma[NEXTDMA_SCSI].stop = val;
+hw/net/ne2000.c	s->stop = val << 8;
+hw/ppc/pnv.c	cpu_resume(cs);
+hw/ppc/pnv_core.c	cpu_resume(cs);
+hw/ppc/pnv_core.c	cpu_resume(cs);
+hw/ppc/ppce500_spin.c	cpu_resume(cs);
+hw/s390x/tod-kvm.c	td->stopped = false;
+hw/s390x/tod-kvm.c	td->stopped = true;
+hw/s390x/tod-kvm.c	td->stopped = false;
+hw/s390x/tod-kvm.c	td->stopped = true;
+hw/s390x/tod-kvm.c	td->stopped = false;
+hw/sparc/sun4m_vme.c	cpu_resume(qemu_get_cpu(h->cpu_index));
+include/hw/core/cpu.h	void cpu_resume(CPUState *cpu);
+include/system/cpus.h	void resume_all_vcpus(void);
+net/vhost-vdpa.c	.stop = vhost_vdpa_net_client_stop,
+net/vhost-vdpa.c	.stop = vhost_vdpa_net_cvq_stop,
+system/cpus.c	cpu->stopped = true;
+system/cpus.c	cpu->stop = false;
+system/cpus.c	cpu->stopped = true;
+system/cpus.c	cpu->stop = true;
+system/cpus.c	void cpu_resume(CPUState *cpu)
+system/cpus.c	cpu->stop = false;
+system/cpus.c	cpu->stopped = false;
+system/cpus.c	void resume_all_vcpus(void)
+system/cpus.c	cpu_resume(cpu);
+system/cpus.c	cpu->stop = true;
+system/cpus.c	cpu->stopped = true;
+system/cpus.c	current_cpu->stop = true;
+system/runstate.c	resume_all_vcpus();
+system/runstate.c	resume_all_vcpus();
+system/runstate.c	resume_all_vcpus();
+target/hexagon/cpu_helper.c	cpu_resume(cs);
+target/i386/nvmm/nvmm-all.c	qcpu->stop = false;
+target/i386/nvmm/nvmm-all.c	qcpu->stop = true;
+target/i386/nvmm/nvmm-all.c	qcpu->stop = true;
