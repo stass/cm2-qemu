@@ -233,10 +233,10 @@ only.
 ## Standalone upstream fixes
 
 Two fixes to QEMU found while building the front end are kept for
-qemu-devel on their own branches, each one commit on `master`,
-independent of each other and of the `cm2` branch. Each carries a
+qemu-devel on their own branches, each one commit on upstream QEMU's
+`master`, independent of each other and of this fork's `master`. Each carries a
 functional test (`tests/functional/generic`) that fails without its fix.
-cm2 does not need them, and the `cm2` branch does not hold them. They
+cm2 does not need them, and this fork's `master` does not hold them. They
 carry no `Signed-off-by` line; the sender adds it.
 
 - `upstream/icount-shift-auto-checks`: QEMU refuses `-icount
